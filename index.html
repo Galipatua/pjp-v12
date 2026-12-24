@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1024, user-scalable=yes">
+    <title>PJP Manager - Sistem Jadwal & Generator Poster Pengajian DANDONG</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter, Plus Jakarta Sans & Fredoka (for Poster Cartoon Typography) -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- html2pdf.js for direct PDF download -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                        poster: ['Fredoka', 'Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        emerald: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <link rel="stylesheet" href="css/style.css?v=9">
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar (Hidden on Print) -->
+    <header class="bg-emerald-900 text-white shadow-lg no-print sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row items-center justify-between py-3.5 gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-700 flex items-center justify-center border border-emerald-500/40 shadow-inner">
+                        <i class="fa-solid fa-calendar-check text-emerald-200 text-xl"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">PJP Jadwal & Poster Pengajian</h1>
+                            <span class="bg-purple-600 text-purple-100 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-purple-400/40">DANDONG</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                <!-- Navigation Tabs -->
+                <div class="flex flex-wrap items-center gap-1.5 bg-emerald-950/60 p-1.5 rounded-xl border border-emerald-800">
+                    <button onclick="switchTab('schedule')" id="tab-btn-schedule" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 bg-emerald-600 text-white shadow">
+                        <i class="fa-solid fa-table-list"></i>
+                        <span>Jadwal & Buat Poster</span>
+                    </button>
+                    <button onclick="switchTab('teachers')" id="tab-btn-teachers" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 text-emerald-200 hover:text-white hover:bg-emerald-800/50">
+                        <i class="fa-solid fa-user-astronaut"></i>
+                        <span>Pengajar</span>
+                        <span id="teacher-count-badge" class="bg-emerald-800 text-emerald-100 text-xs px-1.5 py-0.2 rounded-full">14</span>
+                    </button>
+                    <button onclick="switchTab('rekap')" id="tab-btn-rekap" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 text-emerald-200 hover:text-white hover:bg-emerald-800/60">
+                        <i class="fa-solid fa-chart-column"></i>
+                        <span>Rekap</span>
+                    </button>
+                    <button onclick="switchTab('settings')" id="tab-btn-settings" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 text-emerald-200 hover:text-white hover:bg-emerald-800/50" title="Pengaturan Lokasi, Jam, Logo & Ikon">
+                        <i class="fa-solid fa-sliders"></i>
+                        <span class="hidden md:inline">Aset Poster & Pengaturan</span>
+                    </button>
+                </div>
+
+                <!-- Tombol power: WA otomatis (hijau = menyala, merah = mati) -->
+                <button id="wa-power-btn" onclick="togglePower(this)" title="WA otomatis" class="shrink-0 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shadow transition text-white bg-slate-500">
+                    <i class="fa-solid fa-power-off"></i><span id="wa-power-label">WA</span>
+                </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ========================================== -->
+        <!-- TAB 1: JADWAL BULANAN & BUAT POSTER        -->
+        <!-- ========================================== -->
+        <section id="tab-schedule" class="space-y-6">
+
+            <!-- Control Bar (No Print) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 no-print">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    
+                    <!-- Month & Year Selector -->
+                    <div class="flex flex-wrap items-center gap-3">
+                        <div class="flex items-center gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+                            <button onclick="changeMonthOffset(-1)" class="w-9 h-9 rounded-lg bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 shadow-sm border border-slate-200/80 flex items-center justify-center transition" title="Bulan Sebelumnya">
+                                <i class="fa-solid fa-chevron-left text-xs"></i>
+                            </button>
+                            
+                            <select id="select-month" onchange="onPeriodChange()" class="bg-transparent font-bold text-slate-800 text-sm sm:text-base px-2 py-1 focus:outline-none cursor-pointer">
+                                <option value="0">Januari</option>
+                                <option value="1">Februari</option>
+                                <option value="2">Maret</option>
+                                <option value="3">April</option>
+                                <option value="4">Mei</option>
+                                <option value="5">Juni</option>
+                                <option value="6">Juli</option>
+                                <option value="7">Agustus</option>
+                                <option value="8">September</option>
+                                <option value="9">Oktober</option>
+                                <option value="10" selected>November</option>
+                                <option value="11">Desember</option>
+                            </select>
+
+                            <select id="select-year" onchange="onPeriodChange()" class="bg-transparent font-bold text-emerald-700 text-sm sm:text-base pr-2 py-1 focus:outline-none cursor-pointer">
+                                <option value="2025">2025</option>
+                                <option value="2026" selected>2026</option>
+                                <option value="2027">2027</option>
+                                <option value="2028">2028</option>
+                                <option value="2029">2029</option>
+                            </select>
+
+                            <button onclick="changeMonthOffset(1)" class="w-9 h-9 rounded-lg bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 shadow-sm border border-slate-200/80 flex items-center justify-center transition" title="Bulan Berikutnya">
+                                <i class="fa-solid fa-chevron-right text-xs"></i>
+                            </button>
+                        </div>
+
+                        <div id="schedule-status-pill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span id="meeting-count-text">9 Pertemuan (Senin & Rabu)</span>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <button onclick="generateMonthlySchedule(true)" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-xs sm:text-sm shadow-sm hover:shadow transition flex items-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            <span>Generate Ulang Jadwal</span>
+                        </button>
+
+                        <button onclick="openEventModal(null)" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition flex items-center gap-2">
+                            <i class="fa-solid fa-calendar-plus"></i>
+                            <span>Acara Khusus</span>
+                        </button>
+
+                        <button onclick="printSchedulePDF()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs sm:text-sm shadow-sm transition flex items-center gap-2">
+                            <i class="fa-solid fa-file-pdf text-rose-400"></i>
+                            <span>Cetak / PDF Bulanan</span>
+                        </button>
+
+                        <button onclick="downloadDirectPDF()" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold text-xs sm:text-sm shadow-sm transition flex items-center gap-2" title="Download File PDF Langsung">
+                            <i class="fa-solid fa-download text-emerald-600"></i>
+                            <span class="hidden sm:inline">Unduh PDF</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- PRINTABLE AREA START -->
+            <div id="printable-area" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-8 print-container">
+                
+                <!-- Formal Document Header -->
+                <div class="border-b-2 border-emerald-800 pb-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-emerald-800 text-white flex items-center justify-center font-bold text-sm no-print">
+                                <i class="fa-solid fa-book-quran"></i>
+                            </div>
+                            <h2 id="doc-title-display" class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight uppercase">JADWAL PENGAJIAN SAMBUNG KELOMPOK DANDONG</h2>
+                        </div>
+                        <p id="doc-subtitle-display" class="text-sm text-slate-600 font-medium mt-0.5">Pengajian Rutin Hari Senin & Rabu • Pukul 18:30 WIB - 20:15 WIB</p>
+                    </div>
+                    <div class="sm:text-right bg-emerald-50/80 sm:bg-transparent p-3 sm:p-0 rounded-xl border border-emerald-100 sm:border-none">
+                        <div class="text-xs uppercase tracking-wider font-bold text-emerald-800">Periode Jadwal</div>
+                        <div id="doc-period-display" class="text-lg sm:text-xl font-extrabold text-slate-900">NOVEMBER 2026</div>
+                        <div id="doc-location-display" class="text-xs text-slate-500 font-medium">Senin: Masjid Depan • Rabu: Masjid Belakang</div>
+                    </div>
+                </div>
+
+                <!-- Schedule Table (Ordered by Poster Time: 1. Hadist, 2. Al Qur'an, 3. Nasehat) -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr id="schedule-thead-row" class="bg-emerald-800 text-white text-xs uppercase tracking-wider">
+                                <th class="py-3.5 px-3 rounded-tl-xl font-bold w-10 text-center border border-emerald-800">No</th>
+                                <th class="py-3.5 px-3 font-bold w-56 border border-emerald-800">Hari, Tanggal & Lokasi</th>
+                                <th class="py-3.5 px-3 font-bold border border-emerald-800">
+                                    <div class="flex flex-col">
+                                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-scroll text-amber-300 no-print"></i> 1. Hadist K. Khotbah</span>
+                                        <span class="text-[10px] text-emerald-200 font-normal">18:30 - 19.00 WIB</span>
+                                    </div>
+                                </th>
+                                <th class="py-3.5 px-3 font-bold border border-emerald-800">
+                                    <div class="flex flex-col">
+                                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-book-quran text-emerald-300 no-print"></i> 2. Al Qur'an</span>
+                                        <span class="text-[10px] text-emerald-200 font-normal">19.15 - 19:45 WIB</span>
+                                    </div>
+                                </th>
+                                <th class="py-3.5 px-3 font-bold border border-emerald-800">
+                                    <div class="flex flex-col">
+                                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-comments text-sky-300 no-print"></i> 3. Nasehat</span>
+                                        <span class="text-[10px] text-emerald-200 font-normal">19.45 - 20:15 WIB</span>
+                                    </div>
+                                </th>
+                                <th class="py-3.5 px-3 rounded-tr-xl font-bold w-36 text-center no-print border border-emerald-800">Poster & Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="schedule-tbody" class="divide-y divide-slate-200 text-sm">
+                            <!-- Dynamically populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Catatan Kaki & Tanda Tangan -->
+                <div class="mt-6 pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-6 print-break-inside-avoid">
+                    <div class="text-xs text-slate-600 space-y-1 max-w-md">
+                        <p class="font-bold text-slate-800">Catatan PJP:</p>
+                        <p id="doc-notes-display">1. Mohon para pengajar (MT/Mubaligh) hadir 10 menit sebelum pengajian dimulai.<br>2. Apabila berhalangan hadir, harap segera menghubungi PJP agar dicarikan pengganti.</p>
+                    </div>
+
+                    <div class="text-center sm:text-right min-w-[200px] self-end">
+                        <p id="doc-sign-date" class="text-xs text-slate-600 mb-12">Mengetahui, PJP Pengajian</p>
+                        <p id="doc-pjp-name" class="text-sm font-bold text-slate-900 underline decoration-slate-400 underline-offset-4">( Penanggung Jawab Program )</p>
+                    </div>
+                </div>
+
+                <!-- Rekapitulasi Pembagian Tugas Bulan Ini -->
+                <div id="workload-recap-section" class="mt-8 pt-6 border-t-2 border-dashed border-slate-200 print-break-inside-avoid">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                            <i class="fa-solid fa-chart-pie text-emerald-600 no-print"></i>
+                            <span>Rekapitulasi Pembagian Tugas Pengajar (<span id="recap-month-label">November 2026</span>)</span>
+                        </h3>
+                        <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer no-print">
+                            <input type="checkbox" id="toggle-print-recap" onchange="togglePrintRecap()" checked class="rounded text-emerald-600 focus:ring-emerald-500">
+                            <span>Sertakan Rekap Saat Cetak PDF</span>
+                        </label>
+                    </div>
+                    <div id="workload-summary-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+            </div>
+            <!-- PRINTABLE AREA END -->
+
+        </section>
+
+
+        <!-- ========================================================= -->
+        <!-- TAB 2: DATABASE PENGAJAR, SAPAAN, BOBOT & FOTO KARTUN AI   -->
+        <!-- ========================================================= -->
+        <section id="tab-teachers" class="hidden space-y-6 no-print">
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <!-- Form Tambah Pengajar Baru -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 lg:col-span-1 h-fit">
+                    <div class="flex items-center gap-2.5 pb-3 mb-4 border-b border-slate-100">
+                        <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                            <i class="fa-solid fa-user-plus"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-base">Tambah Pengajar Baru</h2>
+                        </div>
+                    </div>
+
+                    <form id="add-teacher-form" onsubmit="handleAddTeacher(event)" class="space-y-4">
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <div class="col-span-1">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Sapaan</label>
+                                <input type="text" id="new-teacher-prefix" list="prefix-options" value="Bapak" placeholder="Bapak/Cak" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <datalist id="prefix-options">
+                                    <option value="Bapak">
+                                    <option value="Cak">
+                                    <option value="Mas">
+                                    <option value="Ust.">
+                                    <option value="Kang">
+                                    <option value="">
+                                </datalist>
+                            </div>
+                            <div class="col-span-2">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Nama Pengajar</label>
+                                <input type="text" id="new-teacher-name" required placeholder="Contoh: Wildan / Adi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">No. WhatsApp</label>
+                            <input type="tel" id="new-teacher-phone" placeholder="08123456789" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-400">
+                        </div>
+
+                        <div id="new-subj-container" class="space-y-2.5">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Materi yang Dipegang & Bobot</label>
+                            
+                            <!-- Hadits Khotbah Option -->
+                            <div data-materi="hadits" class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between">
+                                <label class="inline-flex items-center gap-2.5 cursor-pointer font-medium text-sm text-slate-800">
+                                    <input type="checkbox" id="new-subj-hadits" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
+                                    <span data-materi-label="hadits">1. Hadist K. Khotbah</span>
+                                </label>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs text-slate-500">Bobot:</span>
+                                    <select id="new-weight-hadits" class="text-xs font-bold bg-white border border-slate-300 rounded-lg px-2 py-1">
+                                        <option value="1" selected>1x (Normal)</option>
+                                        <option value="2">2x (Sering)</option>
+                                        <option value="3">3x (Prioritas 3:1)</option>
+                                        <option value="4">4x</option>
+                                        <option value="5">5x</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Al-Qur'an Option -->
+                            <div data-materi="quran" class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between">
+                                <label class="inline-flex items-center gap-2.5 cursor-pointer font-medium text-sm text-slate-800">
+                                    <input type="checkbox" id="new-subj-quran" checked class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
+                                    <span data-materi-label="quran">2. Al Qur'an</span>
+                                </label>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs text-slate-500">Bobot:</span>
+                                    <select id="new-weight-quran" class="text-xs font-bold bg-white border border-slate-300 rounded-lg px-2 py-1">
+                                        <option value="1" selected>1x (Normal)</option>
+                                        <option value="2">2x (Sering)</option>
+                                        <option value="3">3x (Prioritas 3:1)</option>
+                                        <option value="4">4x</option>
+                                        <option value="5">5x</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Nasehat Option -->
+                            <div data-materi="nasehat" class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between">
+                                <label class="inline-flex items-center gap-2.5 cursor-pointer font-medium text-sm text-slate-800">
+                                    <input type="checkbox" id="new-subj-nasehat" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
+                                    <span data-materi-label="nasehat">3. Nasehat</span>
+                                </label>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs text-slate-500">Bobot:</span>
+                                    <select id="new-weight-nasehat" class="text-xs font-bold bg-white border border-slate-300 rounded-lg px-2 py-1">
+                                        <option value="1" selected>1x (Normal)</option>
+                                        <option value="2">2x (Sering)</option>
+                                        <option value="3">3x (Prioritas 3:1)</option>
+                                        <option value="4">4x</option>
+                                        <option value="5">5x</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>Simpan Pengajar Baru</span>
+                        </button>
+                    </form>
+
+                </div>
+
+                <!-- Tabel Daftar Pengajar, Sapaan, Avatar & Bobot -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 lg:col-span-2">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-base sm:text-lg">Database Pengajar</h2>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="relative">
+                                <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+                                <input type="text" id="search-teacher-input" oninput="renderTeacherDatabase()" placeholder="Cari nama..." class="pl-8 pr-3 py-1.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <button onclick="openResetConfirmModal()" class="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition flex items-center gap-1.5" title="Kembalikan ke pengaturan awal">
+                                <i class="fa-solid fa-rotate-left"></i>
+                                <span>Reset Default</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr id="teacher-head-row" class="bg-slate-100 text-slate-700 text-xs uppercase font-bold">
+                                    <th class="py-3 px-3 rounded-tl-xl">Avatar & Sapaan Nama</th>
+                                    <th class="py-3 px-2 text-center">1. Hadist K.</th>
+                                    <th class="py-3 px-2 text-center">2. Al Qur'an</th>
+                                    <th class="py-3 px-2 text-center">3. Nasehat</th>
+                                    <th class="py-3 px-2 rounded-tr-xl text-center w-14">Hapus</th>
+                                </tr>
+                            </thead>
+                            <tbody id="teacher-db-tbody" class="divide-y divide-slate-200 text-sm">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+
+        <!-- ========================================== -->
+        <!-- TAB 3: PENGATURAN LOKASI, JAM & LOGO       -->
+        <!-- ========================================== -->
+        <section id="tab-rekap" class="hidden space-y-5 no-print">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+                <div class="flex flex-wrap items-end gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Dari</label>
+                        <div class="flex gap-2">
+                            <select id="rekap-from-month" class="px-3 py-2 rounded-xl border border-slate-300 text-sm"></select>
+                            <select id="rekap-from-year" class="px-3 py-2 rounded-xl border border-slate-300 text-sm"></select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Sampai</label>
+                        <div class="flex gap-2">
+                            <select id="rekap-to-month" class="px-3 py-2 rounded-xl border border-slate-300 text-sm"></select>
+                            <select id="rekap-to-year" class="px-3 py-2 rounded-xl border border-slate-300 text-sm"></select>
+                        </div>
+                    </div>
+                    <button onclick="renderRekap()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow"><i class="fa-solid fa-magnifying-glass mr-1.5"></i>Tampilkan</button>
+                    <button onclick="printRekap()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-semibold text-sm shadow"><i class="fa-solid fa-print mr-1.5"></i>Cetak</button>
+                    <button onclick="downloadRekapCsv()" class="px-4 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-sm"><i class="fa-solid fa-file-csv mr-1.5"></i>Unduh CSV</button>
+                </div>
+            </div>
+            <div id="rekap-result" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5"></div>
+        </section>
+
+        <section id="tab-settings" class="hidden max-w-4xl mx-auto no-print">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+                <div class="flex items-center gap-3 pb-4 border-b border-slate-100">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-sliders"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-lg">Pengaturan Aset Poster (Logo & Ikon), Lokasi & Kop PDF</h2>
+                    </div>
+                </div>
+
+                <!-- Upload Logo & 3 Ikon Materi Kustom -->
+                <div class="bg-purple-50/60 rounded-2xl p-4 border border-purple-200 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-purple-900 flex items-center gap-1.5">
+                            <i class="fa-solid fa-images text-purple-600"></i>
+                            <span>Upload Logo & Ikon Kustom (Tersimpan Otomatis)</span>
+                        </h3>
+                        <button type="button" onclick="resetAllCustomAssets()" class="text-xs text-rose-600 hover:underline font-semibold">
+                            <i class="fa-solid fa-rotate-left mr-1"></i>Reset Semua Ikon ke Bawaan
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <!-- Asset 1: Logo Organisasi -->
+                        <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col items-center text-center gap-2">
+                            <span class="text-[11px] font-bold text-slate-700">Logo Atas (LDII)</span>
+                            <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden">
+                                <img id="settings-preview-logo" class="w-full h-full object-contain hidden" alt="Logo">
+                                <i id="settings-icon-logo" class="fa-solid fa-mosque text-emerald-600 text-xl"></i>
+                            </div>
+                            <div class="flex items-center gap-1 w-full">
+                                <label class="flex-1 py-1.5 px-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-semibold cursor-pointer transition">
+                                    <i class="fa-solid fa-upload mr-1"></i>Upload
+                                    <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'logo')" class="hidden">
+                                </label>
+                                <button type="button" onclick="resetSingleAsset('logo')" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[11px]" title="Reset Logo">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Asset 2: Ikon Hadist -->
+                        <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col items-center text-center gap-2">
+                            <span id="asset-label-hadits" class="text-[11px] font-bold text-slate-700">Ikon Hadist</span>
+                            <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden">
+                                <img id="settings-preview-hadits" class="w-full h-full object-contain hidden" alt="Hadist">
+                                <i id="settings-icon-hadits" class="fa-solid fa-scroll text-amber-600 text-xl"></i>
+                            </div>
+                            <div class="flex items-center gap-1 w-full">
+                                <label class="flex-1 py-1.5 px-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-semibold cursor-pointer transition">
+                                    <i class="fa-solid fa-upload mr-1"></i>Upload
+                                    <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'hadits')" class="hidden">
+                                </label>
+                                <button type="button" onclick="resetSingleAsset('hadits')" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[11px]" title="Reset Ikon Hadist">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Asset 3: Ikon Al Qur'an -->
+                        <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col items-center text-center gap-2">
+                            <span id="asset-label-quran" class="text-[11px] font-bold text-slate-700">Ikon Al Qur'an</span>
+                            <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden">
+                                <img id="settings-preview-quran" class="w-full h-full object-contain hidden" alt="Quran">
+                                <i id="settings-icon-quran" class="fa-solid fa-book-quran text-indigo-600 text-xl"></i>
+                            </div>
+                            <div class="flex items-center gap-1 w-full">
+                                <label class="flex-1 py-1.5 px-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-semibold cursor-pointer transition">
+                                    <i class="fa-solid fa-upload mr-1"></i>Upload
+                                    <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'quran')" class="hidden">
+                                </label>
+                                <button type="button" onclick="resetSingleAsset('quran')" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[11px]" title="Reset Ikon Al Qur'an">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Asset 4: Ikon Nasehat -->
+                        <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col items-center text-center gap-2">
+                            <span id="asset-label-nasehat" class="text-[11px] font-bold text-slate-700">Ikon Nasehat</span>
+                            <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden">
+                                <img id="settings-preview-nasehat" class="w-full h-full object-contain hidden" alt="Nasehat">
+                                <i id="settings-icon-nasehat" class="fa-solid fa-comments text-pink-600 text-xl"></i>
+                            </div>
+                            <div class="flex items-center gap-1 w-full">
+                                <label class="flex-1 py-1.5 px-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-semibold cursor-pointer transition">
+                                    <i class="fa-solid fa-upload mr-1"></i>Upload
+                                    <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'nasehat')" class="hidden">
+                                </label>
+                                <button type="button" onclick="resetSingleAsset('nasehat')" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[11px]" title="Reset Ikon Nasehat">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+
+<!-- Asset: Ikon Waktu (Tanggal) -->
+                        <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col items-center text-center gap-2">
+                            <span class="text-[11px] font-bold text-slate-700">Ikon Waktu (Tanggal)</span>
+                            <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden">
+                                <img id="settings-preview-tanggal" class="w-full h-full object-contain hidden" alt="Ikon Waktu (Tanggal)">
+                                <i id="settings-icon-tanggal" class="fa-solid fa-calendar-days text-sky-600 text-xl"></i>
+                            </div>
+                            <div class="flex items-center gap-1 w-full">
+                                <label class="flex-1 py-1.5 px-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-semibold cursor-pointer transition">
+                                    <i class="fa-solid fa-upload mr-1"></i>Upload
+                                    <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'tanggal')" class="hidden">
+                                </label>
+                                <button type="button" onclick="resetSingleAsset('tanggal')" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[11px]" title="Reset Ikon Ikon Waktu (Tanggal)">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+
+<!-- Asset: Ikon Lokasi -->
+                        <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col items-center text-center gap-2">
+                            <span class="text-[11px] font-bold text-slate-700">Ikon Lokasi</span>
+                            <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden">
+                                <img id="settings-preview-lokasi" class="w-full h-full object-contain hidden" alt="Ikon Lokasi">
+                                <i id="settings-icon-lokasi" class="fa-solid fa-location-dot text-rose-600 text-xl"></i>
+                            </div>
+                            <div class="flex items-center gap-1 w-full">
+                                <label class="flex-1 py-1.5 px-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-semibold cursor-pointer transition">
+                                    <i class="fa-solid fa-upload mr-1"></i>Upload
+                                    <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'lokasi')" class="hidden">
+                                </label>
+                                <button type="button" onclick="resetSingleAsset('lokasi')" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[11px]" title="Reset Ikon Ikon Lokasi">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+
+<!-- Asset: Ikon Jam -->
+                        <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col items-center text-center gap-2">
+                            <span class="text-[11px] font-bold text-slate-700">Ikon Jam</span>
+                            <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden">
+                                <img id="settings-preview-jam" class="w-full h-full object-contain hidden" alt="Ikon Jam">
+                                <i id="settings-icon-jam" class="fa-solid fa-clock text-amber-600 text-xl"></i>
+                            </div>
+                            <div class="flex items-center gap-1 w-full">
+                                <label class="flex-1 py-1.5 px-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-semibold cursor-pointer transition">
+                                    <i class="fa-solid fa-upload mr-1"></i>Upload
+                                    <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'jam')" class="hidden">
+                                </label>
+                                <button type="button" onclick="resetSingleAsset('jam')" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[11px]" title="Reset Ikon Ikon Jam">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pengaturan Poster & Lokasi Default -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Judul Atas Poster</label>
+                        <input type="text" id="cfg-poster-top-title" oninput="saveDocConfig()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold" value="Pengajian Sambung Kelompok">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Nama Kelompok Besar (Poster)</label>
+                        <input type="text" id="cfg-poster-group-name" oninput="saveDocConfig()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold text-purple-700" value="DANDONG">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-emerald-700 mb-1">Lokasi Default Hari SENIN</label>
+                        <input type="text" id="cfg-loc-monday" oninput="saveDocConfig()" class="w-full px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50/40 text-sm font-semibold" value="Masjid Depan (Al Munawwir)">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-sky-700 mb-1">Lokasi Default Hari RABU</label>
+                        <input type="text" id="cfg-loc-wednesday" oninput="saveDocConfig()" class="w-full px-3.5 py-2 rounded-xl border border-sky-300 bg-sky-50/40 text-sm font-semibold" value="Masjid Belakang (Pondok Caberawit)">
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Jam Total Pengajian</label>
+                        <input type="text" id="cfg-time-total" oninput="saveDocConfig()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" value="18:30 WIB - 20:15 WIB">
+                    </div>
+                </div>
+
+                <!-- Materi Pengajian: nama, urutan, tampil/sembunyi, jam per kolom -->
+                <div class="space-y-3 pt-2 border-t border-slate-100">
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Materi Pengajian (maksimal 3)</h3>
+                    </div>
+                    <div id="materi-editor" class="space-y-2"></div>
+                    <div id="materi-times" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+                </div>
+
+                <!-- Pengaturan Kop PDF -->
+                <div class="space-y-4 pt-4 border-t border-slate-100">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Pengaturan Kop Cetak PDF Bulanan</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Judul Utama PDF</label>
+                            <input type="text" id="cfg-title" oninput="saveDocConfig()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" value="JADWAL PENGAJIAN SAMBUNG KELOMPOK DANDONG">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Nama PJP (Tanda Tangan PDF)</label>
+                            <input type="text" id="cfg-pjp" oninput="saveDocConfig()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" value="( Penanggung Jawab Program )">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Sub-Judul PDF</label>
+                        <input type="text" id="cfg-subtitle" oninput="saveDocConfig()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" value="Pengajian Rutin Hari Senin & Rabu • Pukul 18:30 WIB - 20:15 WIB">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Catatan Kaki PDF</label>
+                        <textarea id="cfg-notes" rows="2" oninput="saveDocConfig()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm">1. Mohon para pengajar (MT/Mubaligh) hadir 10 menit sebelum pengajian dimulai.
+2. Apabila berhalangan hadir, harap segera menghubungi PJP agar dicarikan pengganti.</textarea>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5">
+                    <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                        <div class="w-8 h-8 rounded-lg bg-green-100 text-green-700 flex items-center justify-center"><i class="fa-brands fa-whatsapp"></i></div>
+                        <div class="flex-1">
+                            <h3 class="font-bold text-slate-800 text-sm sm:text-base">Pengiriman WhatsApp Otomatis (Fonnte)</h3>
+                        </div>
+                        <span id="wa-trigger-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">Memeriksa...</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Token Fonnte <span id="wa-token-badge" class="ml-1 normal-case text-[10px] font-semibold text-slate-400"></span></label>
+                        <div class="flex gap-2">
+                            <input type="password" id="wa-token-input" placeholder="Tempel token dari dashboard Fonnte" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-400">
+                            <button onclick="saveFonnteToken()" class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-xs shadow">Simpan Token</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Isi Pesan (bisa diedit)</label>
+                        <textarea id="wa-template-input" rows="10" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-green-400"></textarea>
+                        <p class="text-[11px] text-slate-500 mt-1">Isian otomatis: <code>{sapaan}</code> <code>{nama}</code> <code>{nama_lengkap}</code> <code>{hari}</code> <code>{tanggal}</code> <code>{waktu}</code> <code>{lokasi}</code> <code>{materi}</code> <code>{judul}</code></p>
+                        <div class="flex gap-2 mt-2">
+                            <button onclick="saveWaTemplate()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow">Simpan Pesan</button>
+                            <button onclick="resetWaTemplate()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 font-semibold text-xs">Kembalikan Bawaan</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Layanan WA</label>
+                            <select id="wa-provider" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-400">
+                                <option value="fonnte">Fonnte</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Jam kirim pengajar</label>
+                            <input type="time" id="wa-time-teacher" value="05:00" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Jam kirim grup acara</label>
+                            <input type="time" id="wa-time-group" value="05:00" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-400">
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="saveWaSchedFromUI()" class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-xs shadow">Simpan Jam Kirim</button>
+                        <button onclick="runWaToday()" class="px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-xs">Jalankan Pengiriman Hari Ini Sekarang</button>
+                        <span id="wa-legacy-note" class="hidden text-[11px] text-amber-700">Masih memakai jadwal lama. Klik tombol power dua kali (mati, lalu nyala) agar jam baru dipakai.</span>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <input type="tel" id="wa-test-phone" placeholder="Nomor untuk pesan tes (08xx)" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-400">
+                        <button onclick="sendWaTest()" class="px-4 py-2 rounded-xl border border-green-300 bg-green-50 hover:bg-green-100 text-green-800 font-bold text-xs">Kirim Pesan Tes</button>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Riwayat Pengiriman Terakhir</h4>
+                            <button onclick="refreshWaLog()" class="text-[11px] text-emerald-700 hover:underline font-semibold">Muat ulang</button>
+                        </div>
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-[11px]">
+                                <thead class="bg-slate-50 text-slate-500"><tr><th class="px-2 py-1.5 text-left">Waktu</th><th class="px-2 py-1.5 text-left">Pengajar</th><th class="px-2 py-1.5 text-left">Materi</th><th class="px-2 py-1.5 text-left">Status</th><th class="px-2 py-1.5 text-left">Keterangan</th></tr></thead>
+                                <tbody id="wa-log-tbody"><tr><td colspan="5" class="px-2 py-3 text-center text-slate-400">Belum ada data</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5">
+                    <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                        <div class="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center"><i class="fa-solid fa-users"></i></div>
+                        <div class="flex-1">
+                            <h3 class="font-bold text-slate-800 text-sm sm:text-base">Pesan ke Grup WhatsApp (Acara Khusus)</h3>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">ID Grup WhatsApp</label>
+                        <div class="flex flex-wrap gap-2">
+                            <input type="text" id="wa-group-id-input" placeholder="120363xxxxxxxxxx@g.us" class="flex-1 min-w-[220px] px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-rose-400">
+                            <button onclick="saveGroupIdFromUI()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow">Simpan ID Grup</button>
+                            <button onclick="findWaGroups(false)" class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-xs">Cari ID Grup</button>
+                        </div>
+                        <div id="wa-group-list" class="mt-2 space-y-1.5"></div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Isi Pesan Acara (bisa diedit)</label>
+                        <textarea id="wa-event-template-input" rows="11" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-rose-400"></textarea>
+                        <p class="text-[11px] text-slate-500 mt-1">Isian otomatis: <code>{nama_acara}</code> <code>{hari}</code> <code>{tanggal}</code> <code>{tempat}</code> <code>{jam}</code> <code>{susunan}</code> (daftar materi) <code>{jenis}</code>. Baris yang isiannya kosong dibuang otomatis.</p>
+                        <div class="flex gap-2 mt-2">
+                            <button onclick="saveEventTemplateFromUI()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow">Simpan Pesan Acara</button>
+                            <button onclick="resetEventTemplateFromUI()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 font-semibold text-xs">Kembalikan Bawaan</button>
+                        </div>
+                    </div>
+
+                    <button onclick="armConfirm(this, 'Klik lagi untuk kirim tes ke grup', sendGroupTestFromUI)" class="px-4 py-2 rounded-xl border border-green-300 bg-green-50 hover:bg-green-100 text-green-800 font-bold text-xs">Kirim Pesan Tes ke Grup</button>
+                </div>
+
+                <div class="pt-3 flex justify-between items-center">
+                    <div class="flex items-center gap-2">
+                        <button onclick="logoutAdmin()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-xs font-semibold" title="Hapus kata sandi & salinan data dari browser ini"><i class="fa-solid fa-right-from-bracket mr-1.5"></i>Keluar</button>
+                        <button onclick="downloadBackup()" class="px-4 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold" title="Unduh seluruh data (pengajar, jadwal, acara, pengaturan) sebagai file JSON"><i class="fa-solid fa-download mr-1.5"></i>Unduh Cadangan</button>
+                    </div>
+                    <button onclick="switchTab('schedule')" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition">
+                        Selesai & Kembali ke Jadwal
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+
+    <!-- ========================================================================= -->
+    <!-- MODAL GENERATOR POSTER HARIAN (PILIH WARNA -> GENERATE -> DOWNLOAD PNG)   -->
+    <!-- ========================================================================= -->
+    <div id="poster-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/75 backdrop-blur-xs p-3 sm:p-5 no-print overflow-y-auto">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-5xl w-full overflow-hidden my-auto max-h-[95vh] flex flex-col">
+            
+            <!-- Modal Header -->
+            <div class="bg-gradient-to-r from-purple-900 via-indigo-900 to-emerald-900 text-white px-6 py-4 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-palette text-amber-300"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base sm:text-lg">Generator Poster Pengajian Harian (HD PNG)</h3>
+                        <p id="poster-modal-subtitle" class="text-xs text-purple-200">Pilih tema warna, sesuaikan teks/lokasi bila perlu, lalu klik Download PNG</p>
+                    </div>
+                </div>
+                <button onclick="closePosterModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body: Left Controls + Right Live Canvas Preview -->
+            <div class="flex-1 overflow-y-auto p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                <!-- Left Column: Color Picker, Asset Upload & Quick Text Editor (7 cols) -->
+                <div class="lg:col-span-7 space-y-4">
+                    
+                    <!-- Step 1: Pilih Tema Warna Poster -->
+                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                                <i class="fa-solid fa-swatchbook text-purple-600"></i>
+                                <span>1. Pilih Tema Warna Poster</span>
+                            </label>
+                            <div class="flex items-center gap-1.5 text-xs">
+                                <span class="text-slate-500">Warna Kustom:</span>
+                                <input type="color" id="poster-custom-color" oninput="applyCustomPosterColor(this.value)" value="#6b21a8" class="w-7 h-7 rounded cursor-pointer border border-slate-300">
+                            </div>
+                        </div>
+
+                        <div id="poster-theme-buttons" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            <!-- Theme buttons rendered by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Upload Logo & Ikon Materi Langsung di Modal Poster -->
+                    <div class="bg-purple-50/70 p-4 rounded-2xl border border-purple-200 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-extrabold uppercase tracking-wider text-purple-950 flex items-center gap-1.5">
+                                <i class="fa-solid fa-cloud-arrow-up text-purple-600"></i>
+                                <span>2. Upload Logo & Ikon Kustom (Opsional)</span>
+                            </label>
+                            <button type="button" onclick="resetAllCustomAssets()" class="text-[11px] text-rose-600 hover:underline font-semibold">Reset Default</button>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <label class="p-2 rounded-xl bg-white hover:bg-purple-50 border border-purple-200 flex items-center gap-2 cursor-pointer transition shadow-2xs">
+                                <div class="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center shrink-0 overflow-hidden">
+                                    <img id="modal-asset-preview-logo" class="w-full h-full object-contain hidden">
+                                    <i id="modal-asset-icon-logo" class="fa-solid fa-mosque text-xs"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="text-[11px] font-bold text-slate-800 truncate">Logo Atas</div>
+                                    <div class="text-[10px] text-purple-600 font-semibold">Ganti File</div>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'logo')" class="hidden">
+                            </label>
+
+                            <label class="p-2 rounded-xl bg-white hover:bg-purple-50 border border-purple-200 flex items-center gap-2 cursor-pointer transition shadow-2xs">
+                                <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 overflow-hidden">
+                                    <img id="modal-asset-preview-hadits" class="w-full h-full object-contain hidden">
+                                    <i id="modal-asset-icon-hadits" class="fa-solid fa-scroll text-xs"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div id="modal-asset-label-hadits" class="text-[11px] font-bold text-slate-800 truncate">Ikon Hadist</div>
+                                    <div class="text-[10px] text-purple-600 font-semibold">Ganti File</div>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'hadits')" class="hidden">
+                            </label>
+
+                            <label class="p-2 rounded-xl bg-white hover:bg-purple-50 border border-purple-200 flex items-center gap-2 cursor-pointer transition shadow-2xs">
+                                <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 overflow-hidden">
+                                    <img id="modal-asset-preview-quran" class="w-full h-full object-contain hidden">
+                                    <i id="modal-asset-icon-quran" class="fa-solid fa-book-quran text-xs"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div id="modal-asset-label-quran" class="text-[11px] font-bold text-slate-800 truncate">Ikon Al Qur'an</div>
+                                    <div class="text-[10px] text-purple-600 font-semibold">Ganti File</div>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'quran')" class="hidden">
+                            </label>
+
+                            <label class="p-2 rounded-xl bg-white hover:bg-purple-50 border border-purple-200 flex items-center gap-2 cursor-pointer transition shadow-2xs">
+                                <div class="w-8 h-8 rounded-lg bg-pink-100 text-pink-700 flex items-center justify-center shrink-0 overflow-hidden">
+                                    <img id="modal-asset-preview-nasehat" class="w-full h-full object-contain hidden">
+                                    <i id="modal-asset-icon-nasehat" class="fa-solid fa-comments text-xs"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div id="modal-asset-label-nasehat" class="text-[11px] font-bold text-slate-800 truncate">Ikon Nasehat</div>
+                                    <div class="text-[10px] text-purple-600 font-semibold">Ganti File</div>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'nasehat')" class="hidden">
+                            </label>
+
+                            <label class="p-2 rounded-xl bg-white hover:bg-purple-50 border border-purple-200 flex items-center gap-2 cursor-pointer transition shadow-2xs">
+                                <div class="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0 overflow-hidden">
+                                    <img id="modal-asset-preview-tanggal" class="w-full h-full object-contain hidden">
+                                    <i id="modal-asset-icon-tanggal" class="fa-solid fa-calendar-days text-xs"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="text-[11px] font-bold text-slate-800 truncate">Ikon Waktu</div>
+                                    <div class="text-[10px] text-purple-600 font-semibold">Ganti File</div>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'tanggal')" class="hidden">
+                            </label>
+
+                            <label class="p-2 rounded-xl bg-white hover:bg-purple-50 border border-purple-200 flex items-center gap-2 cursor-pointer transition shadow-2xs">
+                                <div class="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 overflow-hidden">
+                                    <img id="modal-asset-preview-lokasi" class="w-full h-full object-contain hidden">
+                                    <i id="modal-asset-icon-lokasi" class="fa-solid fa-location-dot text-xs"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="text-[11px] font-bold text-slate-800 truncate">Ikon Lokasi</div>
+                                    <div class="text-[10px] text-purple-600 font-semibold">Ganti File</div>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'lokasi')" class="hidden">
+                            </label>
+
+                            <label class="p-2 rounded-xl bg-white hover:bg-purple-50 border border-purple-200 flex items-center gap-2 cursor-pointer transition shadow-2xs">
+                                <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 overflow-hidden">
+                                    <img id="modal-asset-preview-jam" class="w-full h-full object-contain hidden">
+                                    <i id="modal-asset-icon-jam" class="fa-solid fa-clock text-xs"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="text-[11px] font-bold text-slate-800 truncate">Ikon Jam</div>
+                                    <div class="text-[10px] text-purple-600 font-semibold">Ganti File</div>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'jam')" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Edit Cepat Lokasi, Tanggal & Jam Pertemuan Ini -->
+                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                        <label class="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-pen-to-square text-emerald-600"></i>
+                            <span>3. Detail Waktu & Lokasi (Bisa Diedit Langsung)</span>
+                        </label>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Hari & Tanggal</label>
+                                <input type="text" id="poster-input-date" oninput="renderPosterCanvasSoon()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Jam Pengajian (Banner Tengah)</label>
+                                <input type="text" id="poster-input-total-time" oninput="renderPosterCanvasSoon()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-[11px] font-bold text-slate-500 uppercase">Lokasi Masjid / Tempat</label>
+                                    <div class="flex gap-1.5">
+                                        <button type="button" onclick="setQuickPosterLocation('Masjid Depan (Al Munawwir)')" class="text-[10px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold hover:bg-emerald-200">Set Masjid Depan</button>
+                                        <button type="button" onclick="setQuickPosterLocation('Masjid Belakang (Pondok Caberawit)')" class="text-[10px] px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-semibold hover:bg-sky-200">Set Masjid Belakang</button>
+                                    </div>
+                                </div>
+                                <input type="text" id="poster-input-location" oninput="onPosterLocationEdit(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold" placeholder="Contoh: Masjid Belakang (Pondok Caberawit)">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 4: Materi, Jam Sesi & Pengajar -->
+                    <div id="poster-rows" class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                        <label class="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-chalkboard-user text-amber-600"></i>
+                            <span>4. Sesi Materi & Pengajar Bertugas</span>
+                        </label>
+
+                        <!-- Row 1: Hadist K. Khotbah -->
+                        <div id="poster-row-hadits" class="p-2.5 bg-white rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <span id="poster-num-hadits" class="w-7 h-7 rounded-lg bg-purple-100 text-purple-800 font-bold text-xs flex items-center justify-center shrink-0">1</span>
+                                <div>
+                                    <div id="poster-label-hadits" class="text-xs font-bold text-slate-800">Hadist K. Khotbah</div>
+                                    <input type="text" id="poster-time-hadits" oninput="renderPosterCanvasSoon()" class="mt-0.5 text-xs text-slate-600 border-b border-dashed border-slate-300 focus:outline-none w-28" value="18:30-19.00">
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="text" id="poster-teacher-hadits" oninput="renderPosterCanvasSoon()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm font-bold text-slate-800 w-44">
+                                <button type="button" onclick="openAvatarModalFromPoster('hadits')" class="px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs font-semibold shrink-0" title="Upload atau ganti foto pengajar">
+                                    <i class="fa-solid fa-camera-rotate"></i> Foto
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Row 2: Al Qur'an -->
+                        <div id="poster-row-quran" class="p-2.5 bg-white rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <span id="poster-num-quran" class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center shrink-0">2</span>
+                                <div>
+                                    <div id="poster-label-quran" class="text-xs font-bold text-slate-800">Al Qur'an</div>
+                                    <input type="text" id="poster-time-quran" oninput="renderPosterCanvasSoon()" class="mt-0.5 text-xs text-slate-600 border-b border-dashed border-slate-300 focus:outline-none w-28" value="19.15 - 19:45">
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="text" id="poster-teacher-quran" oninput="renderPosterCanvasSoon()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm font-bold text-slate-800 w-44">
+                                <button type="button" onclick="openAvatarModalFromPoster('quran')" class="px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs font-semibold shrink-0" title="Upload atau ganti foto pengajar">
+                                    <i class="fa-solid fa-camera-rotate"></i> Foto
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Row 3: Nasehat -->
+                        <div id="poster-row-nasehat" class="p-2.5 bg-white rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <span id="poster-num-nasehat" class="w-7 h-7 rounded-lg bg-sky-100 text-sky-800 font-bold text-xs flex items-center justify-center shrink-0">3</span>
+                                <div>
+                                    <div id="poster-label-nasehat" class="text-xs font-bold text-slate-800">Nasehat</div>
+                                    <input type="text" id="poster-time-nasehat" oninput="renderPosterCanvasSoon()" class="mt-0.5 text-xs text-slate-600 border-b border-dashed border-slate-300 focus:outline-none w-28" value="19.45 - 20:15">
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="text" id="poster-teacher-nasehat" oninput="renderPosterCanvasSoon()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm font-bold text-slate-800 w-44">
+                                <button type="button" onclick="openAvatarModalFromPoster('nasehat')" class="px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs font-semibold shrink-0" title="Upload atau ganti foto pengajar">
+                                    <i class="fa-solid fa-camera-rotate"></i> Foto
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Primary Download Button -->
+                    <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+                        <button type="button" onclick="closePosterModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs sm:text-sm font-semibold hover:bg-slate-100">
+                            Tutup
+                        </button>
+                        <button type="button" onclick="downloadPosterPNG()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold text-sm shadow-lg shadow-purple-500/25 transition flex items-center gap-2">
+                            <i class="fa-solid fa-download"></i>
+                            <span>Generate & Download Poster (PNG)</span>
+                        </button>
+                    </div>
+
+                </div>
+
+                <!-- Right Column: Live Poster Canvas Preview (5 cols) -->
+                <div class="lg:col-span-5 flex flex-col items-center">
+                    <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <i class="fa-solid fa-eye text-purple-600"></i>
+                        <span>Live Preview Poster (1080 x 1920 HD)</span>
+                    </div>
+                    <div class="w-full max-w-[330px] rounded-2xl overflow-hidden shadow-2xl border-4 border-slate-200 bg-slate-900">
+                        <canvas id="poster-canvas" width="1080" height="1920" class="w-full h-auto block"></canvas>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ========================================================================= -->
+    <!-- MODAL UPLOAD FOTO PENGAJAR & GENERATE ANIMASI KARTUN AI (GEMINI API)      -->
+    <!-- ========================================================================= -->
+    <div id="avatar-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/75 backdrop-blur-xs p-4 no-print overflow-y-auto">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-xl w-full overflow-hidden my-auto">
+            
+            <div class="bg-purple-900 text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-purple-700 flex items-center justify-center text-amber-300">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base">Studio Foto Pengajar</h3>
+                        <p id="avatar-modal-teacher-name" class="text-xs text-purple-200">Bapak Wildan</p>
+                    </div>
+                </div>
+                <button onclick="closeAvatarModal()" class="w-8 h-8 rounded-lg hover:bg-purple-800 text-purple-200 hover:text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <!-- Current Avatar Preview vs Uploaded Photo -->
+                <div class="flex items-center justify-center gap-5 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <div class="text-center">
+                        <span class="text-[10px] font-bold uppercase text-slate-400 block mb-1.5">Foto Asli (Upload)</span>
+                        <div class="w-24 h-24 rounded-full bg-slate-200 border-2 border-dashed border-slate-300 flex items-center justify-center overflow-hidden mx-auto relative">
+                            <img id="avatar-source-preview" class="w-full h-full object-cover hidden" alt="Source">
+                            <i id="avatar-source-placeholder" class="fa-solid fa-user text-slate-400 text-2xl"></i>
+                        </div>
+                    </div>
+
+                    <div class="text-purple-600 text-xl flex flex-col items-center">
+                        <i class="fa-solid fa-arrow-right-long"></i>
+                        <span class="text-[10px] font-bold text-purple-700">Pratinjau</span>
+                    </div>
+
+                    <div class="text-center">
+                        <span class="text-[10px] font-bold uppercase text-purple-700 block mb-1.5">Hasil di Poster</span>
+                        <div class="w-24 h-24 rounded-full bg-purple-200 border-4 border-purple-500 shadow-md flex items-center justify-center overflow-hidden mx-auto">
+                            <canvas id="avatar-preview-canvas" width="240" height="240" class="w-full h-full"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 1: Upload Photo & AI Generate Buttons -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-bold uppercase text-slate-700">1. Unggah Foto</label>
+                    <label class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs text-center cursor-pointer shadow-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-upload"></i>
+                        <span>Upload Foto</span>
+                        <input type="file" id="teacher-photo-input" accept="image/*" onchange="handleTeacherPhotoUpload(event)" class="hidden">
+                    </label>
+                    <p id="ai-avatar-status" class="text-[11px] text-slate-500 leading-relaxed"></p>
+                </div>
+
+                <!-- Step 2: Mode Tampilan Wajah (Foto asli atau ilustrasi vektor) -->
+                <div class="p-3.5 rounded-2xl bg-purple-50/60 border border-purple-200 space-y-3">
+                    <label class="block text-xs font-bold uppercase text-purple-950">2. Tampilan Pengajar</label>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <button type="button" id="mode-btn-raw" onclick="setAvatarDisplayMode('raw')" class="p-2 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold text-center transition">
+                            <i class="fa-solid fa-image-portrait block mb-0.5"></i>
+                            Foto Asli Murni
+                        </button>
+                        <button type="button" id="mode-btn-vector" onclick="setAvatarDisplayMode('vector')" class="p-2 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold text-center transition">
+                            <i class="fa-solid fa-bezier-curve block mb-0.5"></i>
+                            Animasi Vektor
+                        </button>
+                    </div>
+
+                    <!-- Controls for Stylized Photo (Overlay Peci & Koko Collar on Real Face) -->
+                    <div id="stylized-photo-controls" class="pt-2 border-t border-purple-200/70 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                        <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+                            <input type="checkbox" id="trait-overlay-koko" checked onchange="updateTeacherTraitsFromUI()" class="rounded text-purple-600">
+                            <span>Kerah Koko Putih</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+                            <input type="checkbox" id="trait-overlay-peci" onchange="updateTeacherTraitsFromUI()" class="rounded text-purple-600">
+                            <span>Tambah Peci Atas</span>
+                        </label>
+                        <div class="flex items-center gap-1">
+                            <span class="text-[10px] font-bold text-slate-500 uppercase">Zoom:</span>
+                            <input type="range" id="trait-photo-zoom" min="90" max="150" value="108" oninput="updateTeacherTraitsFromUI()" class="w-full accent-purple-600">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Kustomisasi Ilustrasi Vektor (Digunakan bila belum ada foto atau memilih mode Animasi Vektor) -->
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <span class="text-[11px] font-bold uppercase text-slate-600 block">3. Penyesuaian Detail Karakter (Jenggot / Kacamata / Peci)</span>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Jenggot / Kumis</label>
+                            <select id="trait-beard" onchange="updateTeacherTraitsFromUI()" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-medium">
+                                <option value="full">Jenggot & Kumis Rapi</option>
+                                <option value="goatee">Jenggot Dagu Tipis</option>
+                                <option value="mustache">Kumis Tipis</option>
+                                <option value="clean">Klimis (Tanpa Jenggot)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Kacamata</label>
+                            <select id="trait-glasses" onchange="updateTeacherTraitsFromUI()" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-medium">
+                                <option value="none">Tanpa Kacamata</option>
+                                <option value="round">Kacamata Bulat</option>
+                                <option value="square">Kacamata Kotak</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Warna Peci / Kopiah</label>
+                            <select id="trait-peci" onchange="updateTeacherTraitsFromUI()" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-medium">
+                                <option value="white">Peci Putih</option>
+                                <option value="black">Peci Hitam</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Warna Kulit</label>
+                            <select id="trait-skin" onchange="updateTeacherTraitsFromUI()" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-medium">
+                                <option value="#fcd5b5">Terang / Kuning Langsat</option>
+                                <option value="#f3be96">Sawo Matang Cerah</option>
+                                <option value="#e0a378">Sawo Matang</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Ekspresi Senyum</label>
+                            <select id="trait-smile" onchange="updateTeacherTraitsFromUI()" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-medium">
+                                <option value="big">Senyum Lebar Ceria</option>
+                                <option value="warm">Senyum Ramah</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Bentuk Wajah</label>
+                            <select id="trait-face" onchange="updateTeacherTraitsFromUI()" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-medium">
+                                <option value="oval">Oval Proporsional</option>
+                                <option value="round">Bulat Ramah</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-1">
+                    <button onclick="closeAvatarModal()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition">
+                        Simpan & Terapkan ke Poster
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ===================================================== -->
+    <!-- MODAL OPSI B: PENGAJAR BERHALANGAN / PILIH PENGGANTI  -->
+    <!-- ===================================================== -->
+    <!-- MODAL ACARA KHUSUS -->
+    <div id="event-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="bg-rose-700 text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center"><i class="fa-solid fa-calendar-plus"></i></div>
+                    <div>
+                        <h3 class="font-bold text-base" id="event-modal-title">Acara Khusus</h3>
+                    </div>
+                </div>
+                <button onclick="closeEventModal()" class="w-8 h-8 rounded-lg hover:bg-rose-600 flex items-center justify-center"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+
+            <div class="p-5 space-y-4 overflow-y-auto">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Tanggal</label>
+                        <input type="date" id="ev-tanggal" onchange="onEventDateChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400">
+                        <p id="ev-date-hint" class="text-[11px] mt-1 text-slate-500"></p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Jenis</label>
+                        <select id="ev-jenis" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400">
+                            <option value="acara">Acara khusus (menggantikan pengajian)</option>
+                            <option value="pengajian">Pengajian dengan materi / pengajar khusus</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Nama Acara</label>
+                    <input type="text" id="ev-nama" placeholder="mis. Tabligh Akbar Maulid Nabi" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Tempat</label>
+                        <input type="text" id="ev-tempat" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Jam Acara</label>
+                        <input type="text" id="ev-jam" placeholder="18:30 - 20:15" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-xs font-bold uppercase tracking-wider text-slate-600">Materi (bisa 1, 2, atau lebih)</label>
+                        <button onclick="addEventMateriRow()" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-plus mr-1"></i>Tambah Materi</button>
+                    </div>
+                    <div id="ev-materi-list" class="space-y-2"></div>
+                    <datalist id="ev-pemateri-list"></datalist>
+                </div>
+
+                <div id="ev-preview-box" class="hidden">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Pratinjau pesan ke grup</label>
+                    <pre id="ev-preview" class="whitespace-pre-wrap break-words text-xs bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-slate-700 font-sans"></pre>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <button id="ev-delete-btn" onclick="deleteEventFromModal()" class="hidden px-4 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs">Hapus Acara</button>
+                <span class="flex-1"></span>
+                <button onclick="previewEventMessage()" class="px-4 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs"><i class="fa-brands fa-whatsapp mr-1"></i>Pratinjau Pesan</button>
+                <button onclick="closeEventModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-white font-semibold text-xs">Batal</button>
+                <button onclick="saveEventFromModal()" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow">Simpan</button>
+                <button onclick="armConfirm(this, 'Klik lagi untuk kirim ke grup', saveAndSendEventFromModal)" class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-xs shadow"><i class="fa-brands fa-whatsapp mr-1"></i>Simpan &amp; Kirim ke Grup</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="replacement-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-xl w-full overflow-hidden">
+            
+            <!-- Modal Header -->
+            <div class="bg-emerald-900 text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center">
+                        <i class="fa-solid fa-user-clock"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base">Pengajar Berhalangan — Pilih Pengganti</h3>
+                        <p id="modal-slot-subtitle" class="text-xs text-emerald-200">Senin, 2 Nov 2026 • Materi Hadist K. Khotbah</p>
+                    </div>
+                </div>
+                <button onclick="closeReplacementModal()" class="w-8 h-8 rounded-lg hover:bg-emerald-800 text-emerald-200 hover:text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Current Teacher Status & Auto Pick Banner -->
+            <div class="p-5 bg-slate-50 border-b border-slate-200 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-slate-200">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600 block">Sedang Berhalangan:</span>
+                        <span id="modal-current-teacher" class="font-extrabold text-slate-900 text-base">Bapak Wildan</span>
+                    </div>
+                    <button onclick="autoPickRecommendedReplacement()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>Pilih Otomatis (Rekomendasi Sistem)</span>
+                    </button>
+                </div>
+
+                <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+                    <span><i class="fa-solid fa-filter text-emerald-600 mr-1"></i>Daftar di bawah ini <b>sudah disaring</b> (tidak sedang mengajar materi lain di hari yang sama):</span>
+                </div>
+            </div>
+
+            <!-- Candidate List (Opsi B) -->
+            <div id="modal-candidates-list" class="max-h-80 overflow-y-auto divide-y divide-slate-100 p-3 space-y-1.5">
+                <!-- Populated by JS -->
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+                <span class="text-xs text-slate-500">Status pergantian akan otomatis disimpan.</span>
+                <button onclick="closeReplacementModal()" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition">
+                    Batal
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ===================================================== -->
+    <!-- MODAL KONFIRMASI RESET DEFAULT                        -->
+    <!-- ===================================================== -->
+    <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 space-y-4">
+            <div class="flex items-center gap-3 text-rose-600">
+                <div class="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3 class="font-bold text-lg text-slate-900">Reset ke Data Pengajar Awal?</h3>
+            </div>
+            <p class="text-sm text-slate-600 leading-relaxed">
+                Tindakan ini akan mengembalikan daftar pengajar, sapaan, dan bobot ke pengaturan awal (termasuk Wildan 3:1 di Hadist K. Khotbah) serta menyusun ulang jadwal bulan aktif.
+            </p>
+            <div class="flex justify-end gap-2.5 pt-2">
+                <button onclick="closeResetConfirmModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50">Batal</button>
+                <button onclick="confirmResetDefaultData()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm">Ya, Reset Sekarang</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Toast Notification -->
+    <div id="login-overlay" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/70 p-4 no-print">
+        <form id="login-form" class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center"><i class="fa-solid fa-lock"></i></div>
+                <div>
+                    <h2 class="font-bold text-slate-800">Masuk Admin</h2>
+                    <p class="text-xs text-slate-500">Masukkan kata sandi admin PJP Manager</p>
+                </div>
+            </div>
+            <input type="password" id="login-key" autocomplete="current-password" placeholder="Kata sandi" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+            <p id="login-error" class="hidden text-xs text-rose-700"></p>
+            <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">Masuk</button>
+        </form>
+    </div>
+    <div id="loading-overlay" class="fixed inset-0 z-[60] bg-white/90 flex flex-col items-center justify-center gap-3 no-print">
+        <i class="fa-solid fa-spinner fa-spin text-3xl text-emerald-600"></i>
+        <p id="loading-text" class="text-sm font-semibold text-slate-600 text-center max-w-md px-4">Memuat data dari Google Sheets...</p>
+        <p class="text-[10px] text-slate-400">Versi tampilan: PJP-v11 (paket 1)</p>
+        <button id="loading-retry" onclick="location.reload()" class="hidden px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">Muat Ulang</button>
+    </div>
+    <div id="sync-shield" class="fixed inset-0 z-[55] hidden no-print" style="cursor:wait"></div>
+    <div id="sync-status" class="fixed bottom-5 left-5 z-40 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-slate-800 text-white shadow no-print hidden"></div>
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 no-print pointer-events-none"></div>
+
+
+    <!-- ===================================================== -->
+    <!-- APPLICATION LOGIC (JAVASCRIPT)                        -->
+    <!-- ===================================================== -->
+    <script src="js/config.js?v=9"></script>
+    <script src="js/api.js?v=9"></script>
+    <script src="js/app.js?v=9"></script>
+</body>
+</html>
